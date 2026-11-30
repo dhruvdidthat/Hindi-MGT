@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import pandas as pd
+from rq5_matched import matched_predictions
 import pipeline as core
 import pipeline_rq45 as transfer
 
@@ -31,8 +32,9 @@ def main():
     transfer.rq4_friedman(metrics, out)
     transfer.make_rq4_plots(metrics, out)
     old = core_data[core_data.train_llm.isin(transfer.RQ5_LLMS) & core_data.test_llm.isin(transfer.RQ5_LLMS)]
+    old, new = matched_predictions(old, read_predictions("rq5"), out)
     original = transfer.compute_cell_metric_table(old, prompt_name="original")
-    changed = transfer.compute_cell_metric_table(read_predictions("rq5"), prompt_name="new")
+    changed = transfer.compute_cell_metric_table(new, prompt_name="new")
     paired = transfer.match_rq5_original_and_new(original, changed)
     for name, frame in [("original_prompt_metrics", original), ("new_prompt_metrics", changed), ("original_vs_new_prompt", paired)]:
         frame.to_csv(out / f"rq5_{name}.csv", index=False)
