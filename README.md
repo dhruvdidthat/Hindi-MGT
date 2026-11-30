@@ -98,7 +98,7 @@ For RQ1–RQ5, the analysis uses **AI = 1 and human = 0**, computes F1 with AI a
 | GPTZero | Uses mGPT perplexity. Lower perplexity gives stronger AI evidence. |
 | DetectGPT | Uses mGPT/mT5 perturbation scores. Higher LLR gives stronger AI evidence. |
 
-**Where AUROC comes from.** Some prediction files contain only the final class decision. For 78 AUROC entries, the analysis uses the recorded AUROC from the corresponding inference summary in `data/summary_auc.csv`. The `auc_source` column in the output identifies these summaries. The other 804 values across Tables 4–8 are calculated from saved predictions and scores. Files in `analysis/reference/` are used for the final numerical comparison.
+**Where AUROC comes from.** Some prediction files contain only the final class decision. For 54 AUROC entries, the analysis uses the recorded AUROC from the corresponding inference summary in `data/summary_auc.csv`. The `auc_source` column in the output identifies these summaries. The other 828 values across Tables 4–8 are calculated from saved predictions and scores. Files in `analysis/reference/` are used for the final numerical comparison.
 
 ### DetectGPT
 
@@ -135,7 +135,26 @@ Run `python experiments/rq6/evaluate.py` to generate Table 9. Both external eval
 
 ## Statistical tests and linguistic features
 
-To run the RQ1–RQ5 statistical analyses separately, use `python analysis/reproduce.py`. The methods are implemented in `analysis/pipeline.py`, `analysis/pipeline_rq45.py` and `analysis/stats_tests.py`. In RQ5, the pairing unit is a detector evaluated under the same source and target configuration with each prompt. The two sets of texts can differ in size, and some new-prompt texts overlap the training data. The comparison describes those evaluated sets.
+To run the RQ1–RQ5 statistical analyses separately, use `python analysis/reproduce.py`. The methods are implemented in `analysis/pipeline.py`, `analysis/pipeline_rq45.py` and `analysis/stats_tests.py`. In RQ5, the pairing unit is a detector evaluated under the same source and target configuration with each prompt. Each pair uses the same source items and human controls for both prompts. The nine primary tests cover accuracy, AI recall and human recall in three settings, with Holm correction across all nine.
+
+### Reproduce the matched prompt comparison (Table 8)
+
+Run `python analysis/replay.py` from the repository root. Read the rows marked 8 in `outputs/tables_4_to_8.csv` for new-prompt AUROC, AI recall and human recall. For the old-to-new changes and adjusted p-values, open `outputs/rq5_prompt_change_wilcoxon.csv`. Each setting has 28 paired detector configurations. The mean gives each configuration equal weight.
+
+The replay writes the new-prompt training and testing CSVs under `outputs/rq5_splits/`. The detector predictions come from the original trained models. HindiSumm uses the original summary and class to identify each example. XQuad-Hindi uses the original keywords, stored under `summary` in its new-prompt CSVs. IDs disambiguate repeated summaries. The row positions in `experiments/rq5/matched/split_rows.csv` start at zero, excluding the header. The replay checks the prompt inputs, class labels and human texts against the released data before selecting predictions. Some original training and test rows share a summary or keywords.
+
+| Target | Matched training rows | Matched test rows per prompt | AI / human test rows |
+|---|---:|---:|---:|
+| HindiSumm, Gemini | 1500 | 250 | 125 / 125 |
+| HindiSumm, Qwen3 | 1600 | 400 | 197 / 203 |
+| XQuad-Hindi, Gemini | 367 | 95 | 47 / 48 |
+| XQuad-Hindi, Qwen3 | 320 | 142 | 71 / 71 |
+
+For each XQuad-Hindi generator, original test item 37 has no corresponding new-prompt AI text. Both conditions omit this item. For HindiSumm/Gemini, 250 new-prompt rows have no original split assignment. The split manifest leaves them unassigned.
+
+Table 8 uses continuous scores for all seven detectors. For Indic-BERT and RADAR, `experiments/rq5/matched/scores.csv` gives the matched AI score (one minus the raw class-1 probability), keyed by detector, source, target and new-prompt row. For the original prompt, XLM-R and Indic-BERT have hard decisions only in the released predictions. Recall and accuracy use those decisions. The RQ5 Wilcoxon tests use accuracy and the two recalls.
+
+The comparison uses the available inference runs for both prompts. Identical human controls produced some different decisions for CONDA and DetectGPT. Changes for those detectors can therefore include variation between inference runs. The matched linguistic means in `outputs/rq5_linguistic_means.csv` use the repository’s feature definitions and count each generated test text once per prompt and target.
 
 The RQ1–RQ3 prediction file includes the linguistic features calculated for the texts. `analysis/linguistic_features.py` defines sentence and word segmentation, syllable and conjunct counts, and length normalization for PSW30 and JUK. `analysis/matching.py` defines how to match normalized texts and handle duplicate or conflicting keys in paired comparisons.
 
